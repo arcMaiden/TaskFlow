@@ -1,285 +1,121 @@
 openapi: 3.0.3
-info:
-  title: TaskFlow API
-  version: 1.0.0
-  description: API для создания, просмотра, изменения и удаления своих задач.
-servers:
-  - url: http://127.0.0.1:8000
-    description: Локальный сервер приложения
-  - url: http://127.0.0.1:4010
-    description: Мок-сервер Prism
-tags:
-  - name: Health
-    description: Проверка доступности
-  - name: Tasks
-    description: Работа со своими задачами
-security:
-  - ApiKey: []
+info: {title: TaskFlow API, version: 1.0.0}
+servers: [{url: 'http://127.0.0.1:4010'}]
+security: [{ApiKey: []}]
 
 paths:
   /health:
     get:
-      tags: [Health]
-      operationId: checkHealth
-      summary: Проверить доступность API
+      summary: Проверить доступность
       security: []
       responses:
         '200':
-          description: API доступно
+          description: Сервис доступен
+          content:
+            application/json:
+              schema: {type: object, required: [status], properties: {status: {type: string}}}
+              example: {status: ok}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/tasks:
+    get:
+      summary: Получить свои задачи
+      description: Удалённые задачи не входят в список.
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, default: 20}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: Список задач владельца ключа
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Task'}}
+              example: [{id: 1, description: Подготовить план спринта, status: new}]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Invalid'}
+    post:
+      summary: Создать задачу
+      description: Сервер выдаёт новый числовой ID при каждом успешном создании.
+      requestBody: {$ref: '#/components/requestBodies/Description'}
+      responses:
+        '201': {$ref: '#/components/responses/Task'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /api/v1/tasks/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/TaskId'}, example: 1}
+    get:
+      summary: Получить свою задачу
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Invalid'}
+    patch:
+      summary: Изменить описание своей задачи
+      requestBody: {$ref: '#/components/requestBodies/Description'}
+      responses:
+        '200':
+          description: Задача изменена
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+              example: {id: 1, description: Проверить план спринта, status: edited}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Deleted'}
+        '422': {$ref: '#/components/responses/Invalid'}
+    delete:
+      summary: Удалить свою задачу
+      description: Повторное удаление по тому же ID возвращает тот же результат.
+      responses:
+        '200':
+          description: Задача удалена
           content:
             application/json:
               schema:
                 type: object
-                required: [status]
+                required: [id, status]
                 properties:
-                  status:
-                    type: string
-                    enum: [ok]
-              example:
-                status: ok
-        '503':
-          $ref: '#/components/responses/Unavailable'
-  /api/v1/tasks:
-    get:
-      tags: [Tasks]
-      operationId: listTasks
-      summary: Получить список своих задач
-      description: Возвращает только задачи владельца ключа. Удалённые задачи исключены. Порядок стабильный по id.
-      parameters:
-        - name: limit
-          in: query
-          description: Максимальное число задач в ответе.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-        - name: offset
-          in: query
-          description: Число задач, которые нужно пропустить в списке владельца.
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
-      responses:
-        '200':
-          description: Страница задач. При отсутствии задач items будет пустым.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TaskPage'
-              example:
-                items:
-                  - id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
-                    description: Подготовить план спринта
-                    status: new
-                limit: 2
-                offset: 0
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-    post:
-      tags: [Tasks]
-      operationId: createTask
-      summary: Создать задачу
-      description: >-
-        Сервер присваивает задаче уникальный UUID и возвращает 201.
-        Каждый успешный запрос создаёт отдельную задачу, даже если описания совпадают.
-      requestBody:
-        $ref: '#/components/requestBodies/TaskDescription'
-      responses:
-        '201':
-          description: Создана новая задача
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Task'
-              examples:
-                task:
-                  $ref: '#/components/examples/NewTask'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/tasks/{task_id}:
-    parameters:
-      - $ref: '#/components/parameters/TaskId'
-    get:
-      tags: [Tasks]
-      operationId: getTask
-      summary: Получить свою задачу по ID
-      responses:
-        '200':
-          description: Найдена задача владельца
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Task'
-              examples:
-                task:
-                  $ref: '#/components/examples/NewTask'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/TaskNotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-    patch:
-      tags: [Tasks]
-      operationId: editTask
-      summary: Изменить описание своей задачи
-      description: После изменения задача получает статус edited. Удалённую задачу изменить нельзя.
-      requestBody:
-        $ref: '#/components/requestBodies/TaskDescription'
-      responses:
-        '200':
-          description: Описание обновлено
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Task'
-              example:
-                id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
-                description: Проверить план спринта
-                status: edited
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/TaskNotFound'
-        '409':
-          $ref: '#/components/responses/TaskDeleted'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-    delete:
-      tags: [Tasks]
-      operationId: deleteTask
-      summary: Удалить свою задачу
-      description: Задача получает статус deleted. Повторное удаление той же задачи возвращает прежний статус.
-      responses:
-        '200':
-          description: Статус удаления задачи
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeletedTask'
-              example:
-                id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
-                status: deleted
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/TaskNotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                  id: {$ref: '#/components/schemas/TaskId'}
+                  status: {type: string, enum: [deleted]}
+              example: {id: 1, status: deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Invalid'}
 
 x-webhooks:
-  description: Будущие уведомления TaskFlow для внешней программы отчётности.
-  endpoint: POST /hooks/tasks
-  signature:
-    header: X-Webhook-Signature
-    scheme: HMAC-SHA256
-    format: sha256=<64 lowercase hex characters>
-    description: Подписывается исходное тело JSON общим секретом, который передаётся отдельно.
-  eventSchema:
-    $ref: '#/components/schemas/TaskEvent'
-  events:
-    task.created: После первого создания задачи
-    task.edited: После изменения описания
-    task.deleted: После первого удаления задачи
-  example:
-    event_id: 49aafeed-5dad-45de-a28c-a3bb182fcb39
-    event: task.created
-    task_id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
-    occurred_at: '2026-12-07T12:00:00Z'
+  events: [task.created, task.edited, task.deleted]
+  signatureHeader: X-Webhook-Signature
+  example: {event: task.created, task_id: 1}
 
 components:
   securitySchemes:
-    ApiKey:
-      type: apiKey
-      in: header
-      name: X-API-Key
-      description: По ключу сервер определяет владельца. Идентификатор владельца клиент не передаёт.
-  parameters:
-    TaskId:
-      name: task_id
-      in: path
-      required: true
-      description: Идентификатор задачи, выданный сервером.
-      schema:
-        type: string
-        format: uuid
-      example: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+    ApiKey: {type: apiKey, in: header, name: X-API-Key}
   requestBodies:
-    TaskDescription:
+    Description:
       required: true
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/TaskInput'
-          example:
-            description: Подготовить план спринта
-  examples:
-    NewTask:
-      value:
-        id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
-        description: Подготовить план спринта
-        status: new
+            type: object
+            required: [description]
+            additionalProperties: false
+            properties:
+              description: {type: string, pattern: '\S'}
+          example: {description: Подготовить план спринта}
   schemas:
-    TaskInput:
-      type: object
-      additionalProperties: false
-      required: [description]
-      properties:
-        description:
-          type: string
-          minLength: 1
-          maxLength: 500
-          pattern: '\S'
+    TaskId: {type: integer, minimum: 1}
     Task:
       type: object
       required: [id, description, status]
       properties:
-        id:
-          type: string
-          format: uuid
-        description:
-          type: string
-        status:
-          type: string
-          enum: [new, edited]
-    DeletedTask:
-      type: object
-      required: [id, status]
-      properties:
-        id:
-          type: string
-          format: uuid
-        status:
-          type: string
-          enum: [deleted]
-    TaskPage:
-      type: object
-      required: [items, limit, offset]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Task'
-        limit:
-          type: integer
-          minimum: 1
-          maximum: 100
-        offset:
-          type: integer
-          minimum: 0
-    ErrorResponse:
+        id: {$ref: '#/components/schemas/TaskId'}
+        description: {type: string}
+        status: {type: string, enum: [new, edited]}
+    Error:
       type: object
       required: [error]
       properties:
@@ -287,93 +123,49 @@ components:
           type: object
           required: [code, message, request_id]
           properties:
-            code:
-              type: string
-            message:
-              type: string
-            request_id:
-              type: string
-              format: uuid
-    TaskEvent:
-      type: object
-      required: [event_id, event, task_id, occurred_at]
-      properties:
-        event_id:
-          type: string
-          format: uuid
-        event:
-          type: string
-          enum: [task.created, task.edited, task.deleted]
-        task_id:
-          type: string
-          format: uuid
-        occurred_at:
-          type: string
-          format: date-time
+            code: {type: string}
+            message: {type: string}
+            request_id: {type: string}
   responses:
+    Task:
+      description: Данные задачи
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Task'}
+          example: {id: 1, description: Подготовить план спринта, status: new}
     Unauthorized:
-      description: Ключ API отсутствует или недействителен
+      description: Нет действительного ключа
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error:
-              code: UNAUTHORIZED
-              message: Укажите действительный ключ API.
-              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: UNAUTHORIZED, message: Нужен ключ API., request_id: req-01}}
     Forbidden:
-      description: Операция с чужой задачей запрещена
+      description: Чужая задача
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error:
-              code: FORBIDDEN
-              message: Нет доступа к этой задаче.
-              request_id: 9010cab2-e913-489b-8523-4fef1493f952
-    TaskNotFound:
-      description: Задача не найдена или удалена при запросе GET
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: FORBIDDEN, message: Нет доступа к задаче., request_id: req-02}}
+    NotFound:
+      description: Задача не найдена
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error:
-              code: TASK_NOT_FOUND
-              message: Задача не найдена.
-              request_id: 9010cab2-e913-489b-8523-4fef1493f952
-    TaskDeleted:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: NOT_FOUND, message: Задача не найдена., request_id: req-03}}
+    Deleted:
       description: Удалённую задачу нельзя изменить
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error:
-              code: TASK_DELETED
-              message: Удалённую задачу нельзя изменить.
-              request_id: 9010cab2-e913-489b-8523-4fef1493f952
-    ValidationError:
-      description: Некорректное тело запроса, заголовок или параметр
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: TASK_DELETED, message: Задача уже удалена., request_id: req-04}}
+    Invalid:
+      description: Ошибка в данных запроса
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error:
-              code: VALIDATION_ERROR
-              message: Проверьте обязательные поля и формат параметров.
-              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: VALIDATION_ERROR, message: Проверьте поля запроса., request_id: req-05}}
     Unavailable:
-      description: Сервис временно не готов принимать запросы
+      description: Сервис временно недоступен
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error:
-              code: SERVICE_UNAVAILABLE
-              message: Повторите запрос позже.
-              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {error: {code: SERVICE_UNAVAILABLE, message: Повторите позже., request_id: req-06}}
