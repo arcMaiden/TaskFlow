@@ -1,0 +1,379 @@
+openapi: 3.0.3
+info:
+  title: TaskFlow API
+  version: 1.0.0
+  description: API для создания, просмотра, изменения и удаления своих задач.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Локальный сервер приложения
+  - url: http://127.0.0.1:4010
+    description: Мок-сервер Prism
+tags:
+  - name: Health
+    description: Проверка доступности
+  - name: Tasks
+    description: Работа со своими задачами
+security:
+  - ApiKey: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: checkHealth
+      summary: Проверить доступность API
+      security: []
+      responses:
+        '200':
+          description: API доступно
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+              example:
+                status: ok
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/tasks:
+    get:
+      tags: [Tasks]
+      operationId: listTasks
+      summary: Получить список своих задач
+      description: Возвращает только задачи владельца ключа. Удалённые задачи исключены. Порядок стабильный по id.
+      parameters:
+        - name: limit
+          in: query
+          description: Максимальное число задач в ответе.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Число задач, которые нужно пропустить в списке владельца.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Страница задач. При отсутствии задач items будет пустым.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+              example:
+                items:
+                  - id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+                    description: Подготовить план спринта
+                    status: new
+                limit: 2
+                offset: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      summary: Создать задачу
+      description: >-
+        Сервер присваивает задаче уникальный UUID и возвращает 201.
+        Каждый успешный запрос создаёт отдельную задачу, даже если описания совпадают.
+      requestBody:
+        $ref: '#/components/requestBodies/TaskDescription'
+      responses:
+        '201':
+          description: Создана новая задача
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              examples:
+                task:
+                  $ref: '#/components/examples/NewTask'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/tasks/{task_id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      summary: Получить свою задачу по ID
+      responses:
+        '200':
+          description: Найдена задача владельца
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              examples:
+                task:
+                  $ref: '#/components/examples/NewTask'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags: [Tasks]
+      operationId: editTask
+      summary: Изменить описание своей задачи
+      description: После изменения задача получает статус edited. Удалённую задачу изменить нельзя.
+      requestBody:
+        $ref: '#/components/requestBodies/TaskDescription'
+      responses:
+        '200':
+          description: Описание обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              example:
+                id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+                description: Проверить план спринта
+                status: edited
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '409':
+          $ref: '#/components/responses/TaskDeleted'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Tasks]
+      operationId: deleteTask
+      summary: Удалить свою задачу
+      description: Задача получает статус deleted. Повторное удаление той же задачи возвращает прежний статус.
+      responses:
+        '200':
+          description: Статус удаления задачи
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedTask'
+              example:
+                id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+                status: deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/TaskNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+x-webhooks:
+  description: Будущие уведомления TaskFlow для внешней программы отчётности.
+  endpoint: POST /hooks/tasks
+  signature:
+    header: X-Webhook-Signature
+    scheme: HMAC-SHA256
+    format: sha256=<64 lowercase hex characters>
+    description: Подписывается исходное тело JSON общим секретом, который передаётся отдельно.
+  eventSchema:
+    $ref: '#/components/schemas/TaskEvent'
+  events:
+    task.created: После первого создания задачи
+    task.edited: После изменения описания
+    task.deleted: После первого удаления задачи
+  example:
+    event_id: 49aafeed-5dad-45de-a28c-a3bb182fcb39
+    event: task.created
+    task_id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+    occurred_at: '2026-12-07T12:00:00Z'
+
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: По ключу сервер определяет владельца. Идентификатор владельца клиент не передаёт.
+  parameters:
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      description: Идентификатор задачи, выданный сервером.
+      schema:
+        type: string
+        format: uuid
+      example: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+  requestBodies:
+    TaskDescription:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TaskInput'
+          example:
+            description: Подготовить план спринта
+  examples:
+    NewTask:
+      value:
+        id: 0d4de57a-2f19-4fc6-9aa9-5b615bcff546
+        description: Подготовить план спринта
+        status: new
+  schemas:
+    TaskInput:
+      type: object
+      additionalProperties: false
+      required: [description]
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+    Task:
+      type: object
+      required: [id, description, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        status:
+          type: string
+          enum: [new, edited]
+    DeletedTask:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [deleted]
+    TaskPage:
+      type: object
+      required: [items, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+              format: uuid
+    TaskEvent:
+      type: object
+      required: [event_id, event, task_id, occurred_at]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        event:
+          type: string
+          enum: [task.created, task.edited, task.deleted]
+        task_id:
+          type: string
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+  responses:
+    Unauthorized:
+      description: Ключ API отсутствует или недействителен
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Укажите действительный ключ API.
+              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+    Forbidden:
+      description: Операция с чужой задачей запрещена
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Нет доступа к этой задаче.
+              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+    TaskNotFound:
+      description: Задача не найдена или удалена при запросе GET
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: TASK_NOT_FOUND
+              message: Задача не найдена.
+              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+    TaskDeleted:
+      description: Удалённую задачу нельзя изменить
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: TASK_DELETED
+              message: Удалённую задачу нельзя изменить.
+              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+    ValidationError:
+      description: Некорректное тело запроса, заголовок или параметр
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Проверьте обязательные поля и формат параметров.
+              request_id: 9010cab2-e913-489b-8523-4fef1493f952
+    Unavailable:
+      description: Сервис временно не готов принимать запросы
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: Повторите запрос позже.
+              request_id: 9010cab2-e913-489b-8523-4fef1493f952
