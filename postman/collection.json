@@ -1,0 +1,86 @@
+{
+  "info": {
+    "name": "TaskFlow / ПР №3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:4010" },
+    { "key": "apiKey", "value": "mock-key-kirill" },
+    { "key": "taskId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Доступность API",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Создать задачу",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/v1/tasks",
+        "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"description\":\"Подготовить план спринта\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Создана задача с числовым ID', () => {",
+        "  pm.response.to.have.status(201);",
+        "  const id = pm.response.json().id;",
+        "  pm.expect(Number.isInteger(id) && id > 0).to.eql(true);",
+        "  pm.collectionVariables.set('taskId', String(id));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Создать задачу без описания",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/v1/tasks",
+        "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 422', () => pm.response.to.have.status(422));"] } }]
+    },
+    {
+      "name": "Удалить задачу",
+      "request": {
+        "method": "DELETE", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }]
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Задача удалена', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json()).to.eql({ id: Number(pm.variables.get('taskId')), status: 'deleted' });",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Повторить удаление",
+      "request": {
+        "method": "DELETE", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "header": [{ "key": "X-API-Key", "value": "{{apiKey}}" }]
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Те же ID и статус', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json()).to.eql({ id: Number(pm.variables.get('taskId')), status: 'deleted' });",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Изменить удалённую задачу",
+      "request": {
+        "method": "PATCH", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "header": [
+          { "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" },
+          { "key": "Prefer", "value": "code=409" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"description\":\"Проверить план\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 409', () => pm.response.to.have.status(409));"] } }]
+    },
+    {
+      "name": "Запрос без ключа",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tasks" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"] } }]
+    }
+  ]
+}
