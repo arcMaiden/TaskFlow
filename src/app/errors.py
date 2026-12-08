@@ -1,0 +1,43 @@
+from fastapi import Request, status
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+import uuid
+
+# Функция для генерации случайного request_id
+def get_request_id():
+    return f"req-{uuid.uuid4().hex[:6]}"
+
+# Обработчик для HTTP исключений (404, 409 и т.д.)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    # Определяем код ошибки по статусу
+    if exc.status_code == 404:
+        code = "NOT_FOUND"
+    elif exc.status_code == 409:
+        code = "TASK_DELETED"
+    else:
+        code = "ERROR"
+        
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": code,
+                "message": exc.detail,
+                "request_id": get_request_id()
+            }
+        }
+    )
+
+# Обработчик для ошибок валидации Pydantic (422)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Проверьте поля запроса.",
+                "request_id": get_request_id()
+            }
+        }
+    )

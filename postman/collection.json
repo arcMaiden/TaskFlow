@@ -4,7 +4,7 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:4010" },
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
     { "key": "apiKey", "value": "mock-key-kirill" },
     { "key": "taskId", "value": "1" }
   ],

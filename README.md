@@ -1,2 +1,11 @@
-# TaskFlow
-Task management service.
+# TaskFlow API
+REST API для управления задачами на FastAPI.
+
+## Установка и запуск
+1. Установите зависимости: `uv sync`
+2. Запустите сервер: `uv run uvicorn src.app.main:app --reload`
+3. Документация: http://127.0.0.1:8000/docs
+
+## Ограничения
+Данные хранятся в памяти (словарь Python) и удаляются при перезапуске сервера. 
+Проверка API-ключей (X-API-Key) отложена до ПБ-09.
