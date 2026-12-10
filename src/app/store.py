@@ -1,10 +1,10 @@
-from typing import Dict
-from .models import TaskResponse, TaskStatus
+from .models import TaskResponse
 
 # Хранилище задач в памяти: словарь, где ключ — ID, значение — задача
-TASKS: Dict[int, TaskResponse] = {}
+TASKS: dict[int, TaskResponse] = {}
 # Счетчик для выдачи новых ID
 NEXT_ID: int = 1
+
 
 def new_id() -> int:
     global NEXT_ID

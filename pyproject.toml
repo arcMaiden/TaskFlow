@@ -8,3 +8,8 @@ dependencies = [
     "fastapi>=0.165.2",
     "uvicorn[standard]>=0.56.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
