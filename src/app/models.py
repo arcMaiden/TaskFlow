@@ -1,5 +1,7 @@
 from enum import Enum
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
+
 
 # Допустимые статусы задачи согласно OpenAPI
 class TaskStatus(str, Enum):
@@ -7,19 +9,22 @@ class TaskStatus(str, Enum):
     EDITED = "edited"
     DELETED = "deleted"
 
+
 # То, что клиент присылает при создании и изменении (только описание)
 class TaskRequest(BaseModel):
     # pattern=r'\S' означает, что строка не может состоять только из пробелов
-    description: str = Field(..., pattern=r'\S')
-    
+    description: str = Field(..., pattern=r"\S")
+
     # additionalProperties: false в OpenAPI
     model_config = ConfigDict(extra="forbid")
+
 
 # То, что сервер возвращает клиенту
 class TaskResponse(BaseModel):
     id: int = Field(..., ge=1)
     description: str
     status: TaskStatus
+
 
 # Ответ при удалении
 class TaskDeleteResponse(BaseModel):
