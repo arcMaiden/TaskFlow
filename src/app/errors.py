@@ -17,7 +17,9 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     if exc.status_code == 404:
         code = "NOT_FOUND"
     elif exc.status_code == 409:
-        code = "TASK_DELETED"
+        code = "DUPLICATE_ID" if exc.detail == "Повтор ID" else "TASK_DELETED"
+    elif exc.status_code == 422:
+        code = "VALIDATION_ERROR"
     else:
         code = "ERROR"
 
@@ -36,7 +38,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 # Обработчик для ошибок валидации Pydantic (422)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "error": {
                 "code": "VALIDATION_ERROR",

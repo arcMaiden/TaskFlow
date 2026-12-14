@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info: {title: TaskFlow API, version: 1.0.0}
-servers: [{url: 'http://127.0.0.1:4010'}]
+servers: [{url: 'http://127.0.0.1:8000'}]
 security: [{ApiKey: []}]
 
 paths:
@@ -86,6 +86,35 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Invalid'}
 
+  /api/v1/checks:
+    post:
+      summary: Проверить ID задач в CSV
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Table'}
+      responses:
+        '200':
+          description: ID уникальны
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rule_version, accepted, rejected, reason]
+                properties:
+                  rule_version: {type: string, example: unique-task-id-1}
+                  accepted: {type: integer}
+                  rejected: {type: integer}
+                  reason: {type: string}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Повтор ID
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422': {$ref: '#/components/responses/Invalid'}
+
 x-webhooks:
   events: [task.created, task.edited, task.deleted]
   signatureHeader: X-Webhook-Signature
@@ -107,6 +136,11 @@ components:
               description: {type: string, pattern: '\S'}
           example: {description: Подготовить план спринта}
   schemas:
+    Table:
+      type: object
+      required: [filename]
+      properties:
+        filename: {type: string, example: tasks.csv}
     TaskId: {type: integer, minimum: 1}
     Task:
       type: object
