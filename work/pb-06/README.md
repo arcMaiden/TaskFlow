@@ -3,11 +3,12 @@
 Чубаров Кирилл Олегович (`Owl170`), ДЭ 15-25, профиль `prb`, тема `tasks`.
 
 Из корня проекта запускаю сервер командой `uv run uvicorn src.app.main:app`.
-Во втором терминале открываю `uv run python` и выполняю
+Во втором терминале задаю `API_KEYS` по [инструкции](../../README.md), открываю `uv run python` и выполняю
 
 ```python
+import os
 from src.client.api_client import ApiClient
-client = ApiClient("http://127.0.0.1:8000", timeout=5)
+client = ApiClient("http://127.0.0.1:8000", timeout=5, api_key=os.environ["API_KEYS"].split(",")[0])
 task = client.create_task("Подготовить план спринта")
 print(client.get_task(task["id"]))
 print(client.edit_task(task["id"], "Проверить план"))

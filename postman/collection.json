@@ -5,7 +5,8 @@
   },
   "variable": [
     { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
-    { "key": "apiKey", "value": "mock-key-kirill" },
+    { "key": "apiKey", "value": "" },
+    { "key": "otherKey", "value": "" },
     { "key": "taskId", "value": "1" },
     { "key": "jobId", "value": "1" }
   ],
@@ -41,6 +42,39 @@
       "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 422', () => pm.response.to.have.status(422));"] } }]
     },
     {
+      "name": "Список своих задач",
+      "request": {
+        "method": "GET", "url": "{{baseUrl}}/api/v1/tasks",
+        "header": [{"key":"X-API-Key","value":"{{apiKey}}"}]
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Прочитать задачу",
+      "request": {
+        "method": "GET", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "header": [{"key":"X-API-Key","value":"{{apiKey}}"}]
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Изменить описание",
+      "request": {
+        "method": "PATCH", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "header": [{"key":"X-API-Key","value":"{{apiKey}}"},{"key":"Content-Type","value":"application/json"}],
+        "body": {"mode":"raw","raw":"{\"description\":\"Проверить план\"}"}
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Чужая задача",
+      "request": {
+        "method": "GET", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+        "header": [{"key":"X-API-Key","value":"{{otherKey}}"}]
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 403', () => pm.response.to.have.status(403));"] } }]
+    },
+    {
       "name": "Удалить задачу",
       "request": {
         "method": "DELETE", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
@@ -71,8 +105,7 @@
       "request": {
         "method": "PATCH", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
         "header": [
-          { "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" },
-          { "key": "Prefer", "value": "code=409" }
+          { "key": "X-API-Key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }
         ],
         "body": { "mode": "raw", "raw": "{\"description\":\"Проверить план\"}" }
       },
@@ -125,6 +158,14 @@
         "header": [{"key":"X-API-Key","value":"{{apiKey}}"}]
       },
       "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Чужой журнал",
+      "request": {
+        "method": "GET", "url": "{{baseUrl}}/api/v1/jobs/{{jobId}}/log",
+        "header": [{"key":"X-API-Key","value":"{{otherKey}}"}]
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 403', () => pm.response.to.have.status(403));"] } }]
     }
   ]
 }

@@ -1,7 +1,8 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from pydantic import Field
 
 from src.app.checks import RULE, TableRequest, check_table
+from src.app.security import check_limit, owner
 
 router = APIRouter(prefix="/api/v1/jobs")
 jobs = {}
@@ -28,30 +29,35 @@ def process(job):
 
 
 @router.post("", status_code=202)
-async def create_job(payload: Batch, background: BackgroundTasks, response: Response):
-    if payload.batch_id in batches:
+async def create_job(payload: Batch, background: BackgroundTasks, response: Response, user: int = Depends(owner)):
+    batch = (user, payload.batch_id)
+    if batch in batches:
         response.status_code = 200
-        return jobs[batches[payload.batch_id]]
+        return jobs[batches[batch]][1]
 
+    check_limit(user)
     job_id = len(jobs) + 1
     job = {
         "id": job_id, "batch_id": payload.batch_id, "filename": payload.filename,
         "status": "queued",
         "log": {"accepted": 0, "rejected": 0, "rule_version": RULE, "error": None},
     }
-    jobs[job_id] = job
-    batches[payload.batch_id] = job_id
+    jobs[job_id] = (user, job)
+    batches[batch] = job_id
     background.add_task(process, job)
     return job
 
 
 @router.get("/{job_id}")
-def get_job(job_id: int):
+def get_job(job_id: int, user: int = Depends(owner)):
     if job_id not in jobs:
         raise HTTPException(404, "Партия не найдена.")
-    return jobs[job_id]
+    author, job = jobs[job_id]
+    if author != user:
+        raise HTTPException(403, "Нет доступа к партии.")
+    return job
 
 
 @router.get("/{job_id}/log")
-def get_log(job_id: int):
-    return get_job(job_id)["log"]
+def get_log(job_id: int, user: int = Depends(owner)):
+    return get_job(job_id, user)["log"]

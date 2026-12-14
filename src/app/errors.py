@@ -21,7 +21,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     elif exc.status_code == 422:
         code = "VALIDATION_ERROR"
     else:
-        code = "ERROR"
+        code = {401: "unauthorized", 403: "forbidden", 429: "rate_limited"}.get(exc.status_code, "ERROR")
 
     return JSONResponse(
         status_code=exc.status_code,
@@ -29,7 +29,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
             "error": {
                 "code": code,
                 "message": exc.detail,
-                "request_id": get_request_id(),
+                "request_id": request.state.request_id,
             }
         },
     )
@@ -43,7 +43,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Проверьте поля запроса.",
-                "request_id": get_request_id(),
+                "request_id": request.state.request_id,
             }
         },
     )

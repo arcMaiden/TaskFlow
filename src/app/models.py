@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -30,3 +31,8 @@ class TaskResponse(BaseModel):
 class TaskDeleteResponse(BaseModel):
     id: int
     status: TaskStatus = TaskStatus.DELETED
+
+
+class Webhook(BaseModel):
+    event: Literal["task.created", "task.edited", "task.deleted"]
+    task_id: int

@@ -9,13 +9,16 @@ class ApiError(Exception):
 
 
 class ApiClient:
-    def __init__(self, base_url, timeout=5):
+    def __init__(self, base_url, timeout=5, api_key=None):
+        self.headers = {"X-API-Key": api_key} if api_key else {}
         self.url = base_url.rstrip("/") + "/api/v1/tasks"
         self.timeout = timeout
 
     def _request(self, method, path="", **kwargs):
         try:
-            response = httpx.request(method, self.url + path, timeout=self.timeout, **kwargs)
+            response = httpx.request(
+                method, self.url + path, headers=self.headers, timeout=self.timeout, **kwargs
+            )
         except httpx.RequestError:
             raise ConnectionError("Нет соединения с сервером.") from None
 

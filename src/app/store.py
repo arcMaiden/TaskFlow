@@ -1,7 +1,7 @@
 from .models import TaskResponse
 
 # Хранилище задач в памяти: словарь, где ключ — ID, значение — задача
-TASKS: dict[int, TaskResponse] = {}
+TASKS: dict[int, tuple[int, TaskResponse]] = {}
 # Счетчик для выдачи новых ID
 NEXT_ID: int = 1
 

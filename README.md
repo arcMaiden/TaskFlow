@@ -1,11 +1,20 @@
 # TaskFlow API
-REST API для управления задачами на FastAPI.
 
-## Установка и запуск
-1. Установите зависимости: `uv sync`
-2. Запустите сервер: `uv run uvicorn src.app.main:app --reload`
-3. Документация: http://127.0.0.1:8000/docs
+REST API для управления задачами на FastAPI. Нужны Python 3.15 и uv.
 
-## Ограничения
-Данные хранятся в памяти (словарь Python) и удаляются при перезапуске сервера. 
-Проверка API-ключей (X-API-Key) отложена до ПБ-09.
+## Локальный запуск
+
+Из корня проекта в PowerShell задайте учебные значения для Фёдора и Кирилла и запустите сервер.
+
+```powershell
+$env:API_KEYS="dev-key-fedor,dev-key-kirill"
+$env:WEBHOOK_SECRET="demo-signature"
+uv sync
+uv run uvicorn src.app.main:app
+```
+
+[Swagger](http://127.0.0.1:8000/docs) и [коллекция Postman](postman/collection.json). В Postman задайте `apiKey` и `otherKey` для двух разных пользователей. Ключ передаётся в `X-API-Key`. Для проверки доступности откройте [health](http://127.0.0.1:8000/health).
+
+По умолчанию `WEBHOOK_URL` указывает на учебный приёмник `http://127.0.0.1:8000/webhook`. Подпись задаётся через `WEBHOOK_SECRET`.
+
+Задачи, партии и счётчики хранятся в памяти одного процесса и пропадают при перезапуске.
