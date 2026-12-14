@@ -29,7 +29,12 @@ def process(job):
 
 
 @router.post("", status_code=202)
-async def create_job(payload: Batch, background: BackgroundTasks, response: Response, user: int = Depends(owner)):
+async def create_job(
+    payload: Batch,
+    background: BackgroundTasks,
+    response: Response,
+    user: int = Depends(owner),
+):
     batch = (user, payload.batch_id)
     if batch in batches:
         response.status_code = 200
@@ -38,7 +43,9 @@ async def create_job(payload: Batch, background: BackgroundTasks, response: Resp
     check_limit(user)
     job_id = len(jobs) + 1
     job = {
-        "id": job_id, "batch_id": payload.batch_id, "filename": payload.filename,
+        "id": job_id,
+        "batch_id": payload.batch_id,
+        "filename": payload.filename,
         "status": "queued",
         "log": {"accepted": 0, "rejected": 0, "rule_version": RULE, "error": None},
     }

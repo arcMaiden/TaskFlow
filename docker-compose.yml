@@ -1,0 +1,8 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      API_KEYS: ${API_KEYS:?Укажите два учебных ключа}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Укажите учебную подпись}

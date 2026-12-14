@@ -37,8 +37,11 @@ def notify(event: str, task_id: int):
         return
     try:
         response = httpx.post(
-            webhook_url, json={"event": event, "task_id": task_id},
-            headers={"X-Webhook-Signature": signature}, timeout=2, trust_env=False,
+            webhook_url,
+            json={"event": event, "task_id": task_id},
+            headers={"X-Webhook-Signature": signature},
+            timeout=2,
+            trust_env=False,
         )
         response.raise_for_status()
     except httpx.HTTPError:

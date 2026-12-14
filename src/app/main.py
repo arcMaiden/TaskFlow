@@ -1,13 +1,31 @@
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.app import security
 from src.app.checks import router as checks_router
-from src.app.errors import get_request_id, http_exception_handler, validation_exception_handler
+from src.app.errors import (
+    get_request_id,
+    http_exception_handler,
+    validation_exception_handler,
+)
 from src.app.jobs import router as jobs_router
-from src.app.models import TaskDeleteResponse, TaskRequest, TaskResponse, TaskStatus, Webhook
+from src.app.models import (
+    TaskDeleteResponse,
+    TaskRequest,
+    TaskResponse,
+    TaskStatus,
+    Webhook,
+)
 from src.app.security import check_limit, notify, owner
 from src.app.store import TASKS, new_id
 
@@ -28,7 +46,9 @@ app.add_middleware(
 async def log_request(request: Request, call_next):
     request.state.request_id = get_request_id()
     response = await call_next(request)
-    security.logger.info("%s %s %s", request.state.request_id, request.url.path, response.status_code)
+    security.logger.info(
+        "%s %s %s", request.state.request_id, request.url.path, response.status_code
+    )
     return response
 
 
@@ -54,9 +74,13 @@ def owned_task(task_id, user):
 
 
 @app.post("/api/v1/tasks", response_model=TaskResponse, status_code=201)
-async def create_task(payload: TaskRequest, background: BackgroundTasks, user: int = Depends(owner)):
+async def create_task(
+    payload: TaskRequest, background: BackgroundTasks, user: int = Depends(owner)
+):
     check_limit(user)
-    task = TaskResponse(id=new_id(), description=payload.description, status=TaskStatus.NEW)
+    task = TaskResponse(
+        id=new_id(), description=payload.description, status=TaskStatus.NEW
+    )
     TASKS[task.id] = (user, task)
     background.add_task(notify, "task.created", task.id)
     return task
@@ -64,11 +88,13 @@ async def create_task(payload: TaskRequest, background: BackgroundTasks, user: i
 
 @app.get("/api/v1/tasks", response_model=list[TaskResponse])
 async def list_tasks(
-    limit: int = Query(default=20, ge=1), offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1),
+    offset: int = Query(default=0, ge=0),
     user: int = Depends(owner),
 ):
     active_tasks = [
-        task for author, task in TASKS.values()
+        task
+        for author, task in TASKS.values()
         if author == user and task.status != TaskStatus.DELETED
     ]
     return active_tasks[offset : offset + limit]
@@ -81,7 +107,10 @@ async def get_task(task_id: int, user: int = Depends(owner)):
 
 @app.patch("/api/v1/tasks/{task_id}", response_model=TaskResponse)
 async def update_task(
-    task_id: int, payload: TaskRequest, background: BackgroundTasks, user: int = Depends(owner)
+    task_id: int,
+    payload: TaskRequest,
+    background: BackgroundTasks,
+    user: int = Depends(owner),
 ):
     task = owned_task(task_id, user)
     if task.status == TaskStatus.DELETED:
@@ -97,7 +126,9 @@ async def update_task(
 
 
 @app.delete("/api/v1/tasks/{task_id}", response_model=TaskDeleteResponse)
-async def delete_task(task_id: int, background: BackgroundTasks, user: int = Depends(owner)):
+async def delete_task(
+    task_id: int, background: BackgroundTasks, user: int = Depends(owner)
+):
     task = owned_task(task_id, user)
     if task.status == TaskStatus.DELETED:
         return task

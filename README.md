@@ -13,6 +13,16 @@ uv sync
 uv run uvicorn src.app.main:app
 ```
 
+## Docker и тесты
+
+В PowerShell задайте обе переменные из примера выше. Вместо локального запуска Uvicorn выполните из корня проекта
+
+```powershell
+docker compose up --build
+```
+
+Для тестов в отдельном терминале выполните `uv sync`, затем `uv run pytest`. В активированном окружении проекта достаточно команды `pytest`. Тесты используют FastAPI TestClient и свои учебные ключи.
+
 [Swagger](http://127.0.0.1:8000/docs) и [коллекция Postman](postman/collection.json). В Postman задайте `apiKey` и `otherKey` для двух разных пользователей. Ключ передаётся в `X-API-Key`. Для проверки доступности откройте [health](http://127.0.0.1:8000/health).
 
 По умолчанию `WEBHOOK_URL` указывает на учебный приёмник `http://127.0.0.1:8000/webhook`. Подпись задаётся через `WEBHOOK_SECRET`.

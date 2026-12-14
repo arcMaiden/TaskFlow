@@ -13,15 +13,15 @@ def get_request_id():
 
 # Обработчик для HTTP исключений (404, 409 и т.д.)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    # Определяем код ошибки по статусу
-    if exc.status_code == 404:
-        code = "NOT_FOUND"
-    elif exc.status_code == 409:
-        code = "DUPLICATE_ID" if exc.detail == "Повтор ID" else "TASK_DELETED"
-    elif exc.status_code == 422:
-        code = "VALIDATION_ERROR"
-    else:
-        code = {401: "unauthorized", 403: "forbidden", 429: "rate_limited"}.get(exc.status_code, "ERROR")
+    codes = {
+        401: "unauthorized",
+        403: "forbidden",
+        404: "NOT_FOUND",
+        409: "DUPLICATE_ID" if request.url.path == "/api/v1/checks" else "TASK_DELETED",
+        422: "VALIDATION_ERROR",
+        429: "rate_limited",
+    }
+    code = codes.get(exc.status_code, "ERROR")
 
     return JSONResponse(
         status_code=exc.status_code,
