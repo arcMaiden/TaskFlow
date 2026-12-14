@@ -6,7 +6,8 @@
   "variable": [
     { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
     { "key": "apiKey", "value": "mock-key-kirill" },
-    { "key": "taskId", "value": "1" }
+    { "key": "taskId", "value": "1" },
+    { "key": "jobId", "value": "1" }
   ],
   "item": [
     {
@@ -99,6 +100,31 @@
         "body": {"mode":"raw","raw":"{\"filename\":\"duplicate.csv\"}"}
       },
       "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 409', () => pm.response.to.have.status(409));"] } }]
+    },
+    {
+      "name": "Запустить партию",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/v1/jobs",
+        "header": [{"key":"X-API-Key","value":"{{apiKey}}"},{"key":"Content-Type","value":"application/json"}],
+        "body": {"mode":"raw","raw":"{\"filename\":\"tasks.csv\",\"batch_id\":\"{{$guid}}\"}"}
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 202', () => pm.response.to.have.status(202));","pm.collectionVariables.set('jobId', String(pm.response.json().id));"] } }]
+    },
+    {
+      "name": "Статус партии",
+      "request": {
+        "method": "GET", "url": "{{baseUrl}}/api/v1/jobs/{{jobId}}",
+        "header": [{"key":"X-API-Key","value":"{{apiKey}}"}]
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Журнал партии",
+      "request": {
+        "method": "GET", "url": "{{baseUrl}}/api/v1/jobs/{{jobId}}/log",
+        "header": [{"key":"X-API-Key","value":"{{apiKey}}"}]
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] } }]
     }
   ]
 }

@@ -115,12 +115,53 @@ paths:
               schema: {$ref: '#/components/schemas/Error'}
         '422': {$ref: '#/components/responses/Invalid'}
 
+  /api/v1/jobs:
+    post:
+      summary: Запустить проверку партии
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/Table'}
+                - type: object
+                  required: [batch_id]
+                  properties:
+                    batch_id: {type: string, pattern: '\S', example: demo}
+      responses:
+        '202': {$ref: '#/components/responses/Job'}
+        '200': {$ref: '#/components/responses/Job'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /api/v1/jobs/{job_id}:
+    get:
+      summary: Узнать статус партии
+      parameters: [{$ref: '#/components/parameters/JobId'}]
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /api/v1/jobs/{job_id}/log:
+    get:
+      summary: Прочитать журнал партии
+      parameters: [{$ref: '#/components/parameters/JobId'}]
+      responses:
+        '200':
+          description: Счётчики и причина отказа
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobLog'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Invalid'}
+
 x-webhooks:
   events: [task.created, task.edited, task.deleted]
   signatureHeader: X-Webhook-Signature
   example: {event: task.created, task_id: 1}
 
 components:
+  parameters:
+    JobId: {name: job_id, in: path, required: true, schema: {type: integer}}
   securitySchemes:
     ApiKey: {type: apiKey, in: header, name: X-API-Key}
   requestBodies:
@@ -136,6 +177,27 @@ components:
               description: {type: string, pattern: '\S'}
           example: {description: Подготовить план спринта}
   schemas:
+    Job:
+      type: object
+      required: [id, batch_id, filename, status, log]
+      properties:
+        id: {type: integer}
+        batch_id: {type: string}
+        filename: {type: string}
+        status: {type: string, enum: [queued, running, succeeded, failed]}
+        log: {$ref: '#/components/schemas/JobLog'}
+    JobLog:
+      type: object
+      required: [rule_version, accepted, rejected, error]
+      properties:
+        rule_version: {type: string}
+        accepted: {type: integer}
+        rejected: {type: integer}
+        error:
+          type: object
+          nullable: true
+          properties:
+            code: {type: string}
     Table:
       type: object
       required: [filename]
@@ -161,6 +223,11 @@ components:
             message: {type: string}
             request_id: {type: string}
   responses:
+    Job:
+      description: Новая или ранее принятая партия
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Job'}
     Task:
       description: Данные задачи
       content:

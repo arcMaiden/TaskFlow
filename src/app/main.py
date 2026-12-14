@@ -4,11 +4,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.app.checks import router as checks_router
 from src.app.errors import http_exception_handler, validation_exception_handler
+from src.app.jobs import router as jobs_router
 from src.app.models import TaskDeleteResponse, TaskRequest, TaskResponse, TaskStatus
 from src.app.store import TASKS, new_id
 
 app = FastAPI(title="TaskFlow API", version="1.0.0")
 app.include_router(checks_router)
+app.include_router(jobs_router)
 
 # Подключаем наши кастомные обработчики ошибок (Пункт 7)
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
